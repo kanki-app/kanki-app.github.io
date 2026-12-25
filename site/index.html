@@ -715,22 +715,25 @@
   <script>
     (function () {
       var REPO = 'kanki-app/kanki-app.github.io';
-      var BASE = 'https://github.com/' + REPO + '/releases/latest/download/';
+      // Mac dosyaları ayrı, etiketi hiç değişmeyen "mac" sürümünde
+      function url(f) {
+        return 'https://github.com/' + REPO + '/releases/' + (/\.dmg$/.test(f) ? 'download/mac/' : 'latest/download/') + f;
+      }
 
       // İndirme bağlantıları (sürümden bağımsız dosya adları)
       document.querySelectorAll('[data-file]').forEach(function (a) {
-        a.href = BASE + a.getAttribute('data-file');
+        a.href = url(a.getAttribute('data-file'));
       });
 
       // Mac'ten girene Mac sürümünü öner (Intel/Apple Silicon ayrımı tarayıcıdan güvenilir değil: Apple Silicon varsayılır)
       if (/Macintosh|Mac OS X/.test(navigator.userAgent) && navigator.maxTouchPoints < 2) {
         var hb = document.getElementById('hero-download');
         hb.setAttribute('data-file', 'Kanki-mac-arm64.dmg');
-        hb.href = BASE + 'Kanki-mac-arm64.dmg';
+        hb.href = url('Kanki-mac-arm64.dmg');
         hb.querySelector('svg').outerHTML = document.querySelector('#dl-mac-arm .dl-head svg').outerHTML;
         hb.querySelector('span').textContent = 'Mac için indir';
         hb.querySelector('small').textContent = '(Apple Silicon)';
-        document.getElementById('hero-alt').innerHTML = 'Diğer sürümler: <a href="' + BASE + 'Kanki-Setup.exe">Windows</a>·<a href="' + BASE + 'Kanki-mac-x64.dmg">Mac (Intel)</a>·<a href="#telefon">Telefondan katıl</a>';
+        document.getElementById('hero-alt').innerHTML = 'Diğer sürümler: <a href="' + url('Kanki-Setup.exe') + '">Windows</a>·<a href="' + url('Kanki-mac-x64.dmg') + '">Mac (Intel)</a>·<a href="#telefon">Telefondan katıl</a>';
       }
       // Kaydırınca bölümler belirsin
       var rv = document.querySelectorAll('.rv');
@@ -763,26 +766,32 @@
       });
 
       // Son sürüm bilgisi (GitHub API, başarısız olursa sessizce geçer)
-      fetch('https://api.github.com/repos/' + REPO + '/releases/latest')
-        .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (rel) {
-          if (!rel) return;
-          var date = new Date(rel.published_at).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
-          document.getElementById('version-pill').textContent = 'Sürüm ' + rel.tag_name.replace(/^v/, '') + ' · Windows ve macOS için ücretsiz';
-          var sizes = {};
-          (rel.assets || []).forEach(function (a) { sizes[a.name] = a.size; });
-          document.querySelectorAll('[data-file]').forEach(function (a) {
-            var s = sizes[a.getAttribute('data-file')];
-            if (s && !a.querySelector('.size')) {
-              var el = document.createElement('small');
-              el.className = 'size';
-              el.textContent = ' · ' + Math.round(s / 1048576) + ' MB';
-              a.appendChild(el);
-            }
-          });
-          document.getElementById('release-meta').textContent = 'Son sürüm: ' + rel.tag_name + ' · ' + date;
-        })
-        .catch(function () {});
+      function release(path) {
+        return fetch('https://api.github.com/repos/' + REPO + '/releases/' + path)
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (rel) {
+            var sizes = {};
+            ((rel && rel.assets) || []).forEach(function (a) { sizes[a.name] = a.size; });
+            document.querySelectorAll('[data-file]').forEach(function (a) {
+              var s = sizes[a.getAttribute('data-file')];
+              if (s && !a.querySelector('.size')) {
+                var el = document.createElement('small');
+                el.className = 'size';
+                el.textContent = ' · ' + Math.round(s / 1048576) + ' MB';
+                a.appendChild(el);
+              }
+            });
+            return rel;
+          })
+          .catch(function () {});
+      }
+      release('tags/mac');
+      release('latest').then(function (rel) {
+        if (!rel) return;
+        var date = new Date(rel.published_at).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
+        document.getElementById('version-pill').textContent = 'Sürüm ' + rel.tag_name.replace(/^v/, '') + ' · Windows ve macOS için ücretsiz';
+        document.getElementById('release-meta').textContent = 'Son sürüm: ' + rel.tag_name + ' · ' + date;
+      });
     })();
   </script>
 </body>
